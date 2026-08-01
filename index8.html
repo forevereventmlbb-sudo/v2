@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>secret</title>
+<!-- Canvas Confetti Library -->
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+<style>
+  :root {
+    --bg1: #e8a5d7;
+    --bg2: #c76db1;
+    --pink: #ff6fa5;
+    --pink-soft: #ffc2d9;
+    --gold: #ffd166;
+    --text: #fff5f8;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: radial-gradient(ellipse at top, var(--bg2), var(--bg1));
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    overflow: hidden;
+    color: var(--text);
+  }
+
+  /* --- UI Overlays --- */
+  .creator-tag {
+    position: fixed;
+    bottom: 15px;
+    right: 15px;
+    opacity: 0.5; 
+    font-size: 0.8rem;
+    color: #ffffff;
+    pointer-events: none;
+    z-index: 100;
+    font-size:20px;
+    color:#e8a5d7;
+    border:1px solid #e8a5d7;
+  }
+
+  /* --- Loading Screen --- */
+  #loading-screen {
+    position: fixed;
+    inset: 0;
+    background: var(--bg2);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    transition: opacity 1s ease;
+    cursor: pointer;
+  }
+  .heartbeat-icon {
+    font-size: 4rem;
+    animation: heartbeat 1.2s infinite;
+    margin-bottom: 20px;
+  }
+  #loading-text {
+    font-size: 1.2rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--pink-soft);
+    animation: pulse 2s infinite;
+  }
+
+  /* --- Sky, Hearts & Sakura --- */
+  .sky { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+  .floating-item {
+    position: absolute;
+    bottom: -10%;
+    opacity: 0.6;
+    user-select: none;
+    animation: float linear infinite;
+  }
+  .sakura { color: #ffb7c5; font-size: 1rem; }
+  .heart { color: var(--pink-soft); font-size: 1.4rem; }
+
+  @keyframes float {
+    0% { transform: translateY(0) rotate(0deg) translateX(0); opacity: 0; }
+    10% { opacity: 0.6; }
+    90% { opacity: 0.6; }
+    100% { transform: translateY(-120vh) rotate(360deg) translateX(50px); opacity: 0; }
+  }
+
+  /* --- Card & Stage --- */
+  .stage {
+    position: relative;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 24px;
+    z-index: 10;
+    display: none; /* revealed after loading */
+  }
+  .card {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    backdrop-filter: blur(15px);
+    border-radius: 24px;
+    padding: 40px 24px;
+    max-width: 420px;
+    width: 100%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.2), 0 0 20px rgba(255, 111, 165, 0.3); /* Sparkle effect */
+    transition: transform 0.4s ease, box-shadow 0.4s ease;
+    position: relative;
+  }
+  .card:hover { box-shadow: 0 20px 60px rgba(0,0,0,0.3), 0 0 30px rgba(255, 111, 165, 0.5); }
+
+  .eyebrow {
+    letter-spacing: .3em; font-size: .7rem; text-transform: uppercase; margin-bottom: 14px;
+  }
+  h1 { font-size: clamp(1.5rem, 5vw, 2.2rem); margin: 0 0 8px; line-height: 1.25; min-height: 3.5rem; }
+  .sub { font-size: .95rem; color: var(--pink-soft); margin-bottom: 24px; min-height: 1.5rem; }
+  
+  /* --- Images & GIFs --- */
+  .top-gif {
+    width: 90px; height: 90px; object-fit: cover; border-radius: 12px; margin-bottom: 14px;
+    box-shadow: 0 6px 20px rgba(255,111,165,0.4);
+  }
+  .reaction-gif {
+    width: 160px; border-radius: 16px; margin: 10px auto; display: block;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.35); max-height: 160px; object-fit: cover;
+  }
+  .hide { display: none !important; }
+
+  /* --- Buttons --- */
+  .buttons {
+    position: relative; display: flex; gap: 16px; justify-content: center; align-items: center; min-height: 70px; margin-top: 10px;
+  }
+  button {
+    border: none; border-radius: 999px; padding: 14px 30px; font-size: 1rem; font-weight: 600; cursor: pointer;
+    transition: transform 0.2s ease, background 0.2s; white-space: nowrap;
+  }
+  #yes {
+    background: linear-gradient(135deg, var(--pink), #ff8fb8); color: #3a1030;
+    box-shadow: 0 8px 24px rgba(255,111,165,0.45); z-index: 2;
+  }
+  #yes:hover { transform: scale(1.05); }
+  
+  #no {
+    background: transparent; border: 1px solid rgba(255,255,255,0.4); color: var(--text); z-index: 1;
+  }
+  
+  /* Animations */
+  @keyframes heartbeat {
+    0%, 100% { transform: scale(1); }
+    15% { transform: scale(1.2); }
+    30% { transform: scale(1); }
+    45% { transform: scale(1.2); }
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px) rotate(-5deg); }
+    75% { transform: translateX(5px) rotate(5deg); }
+  }
+  .shake-anim { animation: shake 0.4s ease; }
+  
+  @keyframes pop {
+    from { transform: scale(.7); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .after.show { display: block; animation: pop .5s ease; }
+  .after { display: none; }
+  .after h1 { color: var(--pink); }
+
+  /* --- Letter & Timer --- */
+  .timer {
+    background: rgba(0,0,0,0.1); padding: 10px; border-radius: 12px;
+    font-size: 0.9rem; margin-bottom: 20px; font-family: monospace; letter-spacing: 1px;
+  }
+  .letter-btn {
+    background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.4);
+    color: white; font-size: 0.9rem; padding: 10px 20px; margin-top: 10px;
+  }
+  .letter-btn:hover { background: rgba(255,255,255,0.3); }
+
+  #secret-letter {
+    position: absolute; inset: 0; background: var(--bg2); border-radius: 24px;
+    padding: 30px; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; text-align: left; z-index: 20;
+    transform: scale(0); opacity: 0; transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  }
+  #secret-letter.open { transform: scale(1); opacity: 1; }
+  #secret-letter p {
+    font-size: 1rem; line-height: 1.6; color: white; font-style: italic; margin-bottom: 20px;
+  }
+  .close-letter {
+    background: var(--pink); color: #3a1030; font-size: 0.8rem; padding: 8px 16px;
+  }
+</style>
+</head>
+
+<body>
+
+<!-- Audio Elements (Only Sound Effects remaining) -->
+<audio id="sfx-no"><source src="https://www.myinstants.com/media/sounds/banana-cat-crying.mp3" type="audio/mpeg"></audio>
+<audio id="sfx-yes"><source src="https://www.myinstants.com/media/sounds/kids-cheering-sound-effect-no-copyright-free-to-use.mp3" type="audio/mpeg"></audio>
+
+<!-- Loading / Intro Screen -->
+<div id="loading-screen" onclick="startExperience()">
+  <div class="heartbeat-icon">💌</div>
+  <div id="loading-text">Click to open...</div>
+</div>
+
+<div class="sky" id="sky"></div>
+<div class="creator-tag">Created by Moreno</div>
+
+<!-- Main Stage -->
+<div class="stage" id="stage">
+  <div class="card">
+    
+    <!-- Before Yes -->
+    <div class="before" id="before">
+      <div class="eyebrow">I Have Something to Ask You</div>
+      <img class="top-gif" id="top-gif" src="https://media.tenor.com/UvpVq0eLvR0AAAAj/milk-milk-and-mocha.gif" alt="heart">
+      
+      <!-- Typewriter Text Containers -->
+      <h1 id="question"></h1>
+      <p class="sub" id="subtext"></p>
+      
+      <!-- Reaction GIFs -->
+      <img class="reaction-gif hide" id="cryGif1" src="https://media1.tenor.com/m/L29p39qemJIAAAAd/crying-shaking-head.gif" alt="crying1">
+      <img class="reaction-gif hide" id="cryGif2" src="https://media1.tenor.com/m/5TsvyTdZ3GAAAAAd/pleurer-pleure.gif" alt="crying2">
+      <img class="reaction-gif hide" id="cryGif3" src="https://media1.tenor.com/m/dUFSMab-AH4AAAAd/dog-meme-meme-dog.gif" alt="crying3">
+      <img class="reaction-gif hide" id="cryGif4" src="https://media1.tenor.com/m/msEscC7u-HwAAAAd/stan-twt-reaction-meme.gif" alt="crying4">
+      
+      <div class="buttons" id="btn-container" style="opacity: 0;">
+        <button id="yes" onclick="sayYes()">Yes</button>
+        <button id="no" onclick="handleNoClick()">No</button>
+      </div>
+    </div>
+
+    <!-- After Yes -->
+    <div class="after" id="after">
+      <div class="eyebrow">Confirmed</div>
+      <img class="top-gif" src="https://media1.tenor.com/m/n_UO02SJckUAAAAd/happy-dance-happy.gif" alt="happy">
+      <h1>Yay! 🎉💐</h1>
+      <p class="sub">You just made me the happiest person today. 💝</p>
+      
+      <div class="timer">
+        Official Since:<br>
+        <span id="time-counter">0d 0h 0m 0s</span>
+      </div>
+      
+      <button class="letter-btn" onclick="openLetter()">💌 Read Secret Letter</button>
+    </div>
+
+    <!-- Secret Love Letter Overlay -->
+    <div id="secret-letter">
+      <p>"I was so nervous to ask, but I'm so glad you said yes. You make my days brighter, and I can't wait to make more memories together. Thank you for being you." ❤️</p>
+      <button class="close-letter" onclick="closeLetter()">Close</button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// Elements
+const noBtn = document.getElementById('no');
+const yesBtn = document.getElementById('yes');
+const questionEl = document.getElementById('question');
+const subtextEl = document.getElementById('subtext');
+const topGif = document.getElementById('top-gif');
+const btnContainer = document.getElementById('btn-container');
+
+// Audio Variables
+const sfxNo = document.getElementById('sfx-no');
+const sfxYes = document.getElementById('sfx-yes');
+
+let noCount = 0;
+let hoverDodgeOn = false;
+let yesScale = 1;
+let startDate = null;
+let timerInterval;
+
+// Typewriter content
+const mainQuestion = "Will you be my girlfriend? 💗";
+const mainSub = "Take your time. 😁";
+
+// Vibrate function wrapper for mobile devices
+function vibratePhone(pattern) {
+  if (navigator.vibrate) {
+    navigator.vibrate(pattern);
+  }
+}
+
+// 1. Initial Screen
+function startExperience() {
+  const loading = document.getElementById('loading-screen');
+  loading.style.opacity = '0';
+  setTimeout(() => {
+    loading.style.display = 'none';
+    document.getElementById('stage').style.display = 'flex';
+    
+    startTypewriter(mainQuestion, questionEl, () => {
+      startTypewriter(mainSub, subtextEl, () => {
+        btnContainer.style.transition = "opacity 1s";
+        btnContainer.style.opacity = "1";
+      });
+    });
+  }, 1000);
+}
+
+// 2. Typewriter Effect
+function startTypewriter(text, element, callback) {
+  element.textContent = "";
+  let i = 0;
+  function type() {
+    if (i < text.length) {
+      element.textContent += text.charAt(i);
+      i++;
+      setTimeout(type, 50);
+    } else if (callback) {
+      setTimeout(callback, 300);
+    }
+  }
+  type();
+}
+
+// 3. Moving / Dodging No Button
+function dodge() {
+  noBtn.style.position = 'fixed';
+  const bw = noBtn.offsetWidth;
+  const bh = noBtn.offsetHeight;
+  const newX = Math.random() * (window.innerWidth - bw - 20) + 10;
+  const newY = Math.random() * (window.innerHeight - bh - 20) + 10;
+  noBtn.style.left = newX + 'px';
+  noBtn.style.top = newY + 'px';
+}
+
+// 4. Handling "No" Clicks
+function handleNoClick() {
+  vibratePhone(50);
+  
+  // Shake animation
+  noBtn.classList.remove('shake-anim');
+  void noBtn.offsetWidth; // trigger reflow
+  noBtn.classList.add('shake-anim');
+
+  // Grow "Yes" Button
+  yesScale += 0.2;
+  yesBtn.style.transform = `scale(${yesScale})`;
+
+  // Play Sad Sound
+  sfxNo.currentTime = 0;
+  sfxNo.play();
+
+  noCount++;
+  
+  // Hide all dynamic GIFs first
+  document.querySelectorAll('.reaction-gif').forEach(img => img.classList.add('hide'));
+  topGif.classList.add('hide');
+
+  if (noCount === 1) {
+    questionEl.textContent = 'Are you sure? 🥹';
+    subtextEl.textContent = "It's okay, take another look before deciding.";
+    document.getElementById('cryGif4').classList.remove('hide');
+  } else if (noCount === 2) {
+    questionEl.textContent = 'Please say yes 🥺';
+    subtextEl.textContent = "You're breaking my little heart.";
+    document.getElementById('cryGif1').classList.remove('hide');
+  } else if (noCount === 3) {
+    questionEl.textContent = 'Think again! 😭';
+    subtextEl.textContent = "I'm literally crying right now.";
+    document.getElementById('cryGif2').classList.remove('hide');
+  } else {
+    questionEl.textContent = 'Ouch...';
+    subtextEl.textContent = 'I will not let you click it!';
+    document.getElementById('cryGif3').classList.remove('hide');
+    
+    // Start Dodging
+    dodge();
+    if (!hoverDodgeOn) {
+      hoverDodgeOn = true;
+      noBtn.addEventListener('mouseenter', dodge);
+      noBtn.addEventListener('touchstart', dodge);
+    }
+  }
+}
+
+// 5. Handling "Yes" Click
+function sayYes() {
+  vibratePhone([100, 50, 100, 50, 200]); // Happy haptic pattern
+  
+  // Play Happy Sound
+  sfxYes.currentTime = 0;
+  sfxYes.play();
+
+  document.getElementById('before').classList.add('hide');
+  document.getElementById('after').classList.add('show');
+  
+  triggerConfetti();
+  startTimer();
+}
+
+// 6. Confetti Explosion (Real Confetti)
+function triggerConfetti() {
+  const duration = 3000;
+  const end = Date.now() + duration;
+
+  (function frame() {
+    confetti({
+      particleCount: 5,
+      angle: 60,
+      spread: 55,
+      origin: { x: 0 },
+      colors: ['#ff6fa5', '#ffc2d9', '#ffd166', '#ffffff']
+    });
+    confetti({
+      particleCount: 5,
+      angle: 120,
+      spread: 55,
+      origin: { x: 1 },
+      colors: ['#ff6fa5', '#ffc2d9', '#ffd166', '#ffffff']
+    });
+
+    if (Date.now() < end) {
+      requestAnimationFrame(frame);
+    }
+  }());
+}
+
+// 7. Background Animation (Hearts & Sakura)
+setInterval(() => {
+  const isSakura = Math.random() > 0.5;
+  const h = document.createElement('div');
+  h.className = `floating-item ${isSakura ? 'sakura' : 'heart'}`;
+  h.textContent = isSakura ? '🌸' : ['💗', '💞', '✨'][Math.floor(Math.random() * 3)];
+  h.style.left = Math.random() * 100 + 'vw';
+  h.style.animationDuration = (Math.random() * 4 + 6) + 's'; // Smoother, slower float
+  document.getElementById('sky').appendChild(h);
+  
+  // Cleanup
+  setTimeout(() => h.remove(), 10000);
+}, 800);
+
+// 8. Timer Functionality
+function startTimer() {
+  startDate = new Date();
+  const counter = document.getElementById('time-counter');
+  
+  timerInterval = setInterval(() => {
+    const now = new Date();
+    const diff = Math.floor((now - startDate) / 1000); // in seconds
+    
+    const d = Math.floor(diff / (3600 * 24));
+    const h = Math.floor((diff % (3600 * 24)) / 3600);
+    const m = Math.floor((diff % 3600) / 60);
+    const s = diff % 60;
+    
+    counter.textContent = `${d}d ${h}h ${m}m ${s}s`;
+  }, 1000);
+}
+
+// 9. Secret Letter Toggle
+function openLetter() {
+  document.getElementById('secret-letter').classList.add('open');
+}
+function closeLetter() {
+  document.getElementById('secret-letter').classList.remove('open');
+}
+
+</script>
+</body>
+</html>
